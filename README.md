@@ -1,6 +1,11 @@
 # lpd2mp4
 
 Converts LECTURNITY lecture recordings (`.lpd`) to ordinary `.mp4` videos.
+[Deutsche Kurzanleitung](#deutsch)
+
+![Invented slide with handwriting and pointer, drawn by lpd2mp4](docs/sample.png)
+
+*An invented slide, drawn by lpd2mp4 from LECTURNITY's own format.*
 
 LECTURNITY was used at many universities, mainly in Germany, to record lectures: slides,
 handwriting, mouse pointer and sound. The files only open in the old Windows player.
@@ -30,7 +35,7 @@ The video is written next to the `.lpd`. The `.lpd` itself is never changed. Opt
 | `-o <file or folder>` | where to write |
 | `--height <pixels>` | picture height, default 1080 |
 | `--fps <n>` | pictures per second, default 15 |
-| `--crf <n>` | quality, lower is better, default 21 (with `--archive` 32) |
+| `--crf <n>` | quality, lower is better, default 23 (21 with camera video, 32 with `--archive`) |
 | `--archive` | AV1 video and lossless FLAC sound, see below |
 | `--keep-volume` | leave the volume as recorded; by default every lecture is brought to -20 LUFS |
 | `--overwrite` | replace an existing `.mp4` |
@@ -77,6 +82,32 @@ You can mount your own fonts into the container: `-v /path/to/fonts:/usr/share/f
 `sh test.sh` builds the program and runs the tests. They use generated data, because
 real lectures cannot be published. Please do not attach recordings to issues unless you
 have the right to share them.
+
+## Deutsch
+
+lpd2mp4 wandelt Vorlesungsaufzeichnungen aus LECTURNITY (`.lpd`) in normale MP4-Videos um,
+mit Folien, Handschrift, Mauszeiger, Kamerabild und Ton. Der alte LECTURNITY Player und
+Windows sind dafür nicht nötig.
+
+Mit [Docker](https://www.docker.com/) im Ordner dieses Projekts einmal das Programm bauen:
+
+```
+docker build -t lpd2mp4 .
+```
+
+Danach im Ordner mit den Aufzeichnungen (unter Windows in der PowerShell):
+
+```
+docker run --rm -v "${PWD}:/data" lpd2mp4 /data/vorlesung.lpd
+```
+
+Das Video liegt anschließend neben der `.lpd`-Datei, die unverändert bleibt. Mehrere Dateien
+können hintereinander angegeben werden. Mit `--archive` vor dem Dateinamen werden die Videos
+kleiner und der Ton bleibt verlustfrei; dafür braucht man ein aktuelles Abspielprogramm wie VLC.
+
+Zeigen Formeln Ziffern statt Symbolen, fehlt die Schriftart `cmsy10`. Im Docker-Container ist
+sie enthalten. Fehler bitte als Issue melden, gern auf Deutsch, aber ohne fremde
+Aufzeichnungen anzuhängen.
 
 ## Licence
 

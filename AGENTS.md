@@ -25,6 +25,7 @@ There is no build tool and no dependency besides the JDK and `ffmpeg`. Keep it t
 | `src/lpd2mp4/RawVideo.java` | picture stream for `ffmpeg` |
 | `src/lpd2mp4/Previews.java` | compares slides with the previews stored in the `.lpd` |
 | `test/lpd2mp4/SelfTest.java` | all tests |
+| `docs/SamplePicture.java` | draws `docs/sample.png` for the README from an invented slide |
 | `vendor/openlecturnity/` | code from OpenLECTURNITY |
 
 ## Rules
