@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.zip.Deflater;
 
 /** Tests with generated data, because real recordings cannot be published. */
@@ -18,6 +19,7 @@ public final class SelfTest {
       screenClipShowsAreasPointerAndIdenticalFrames();
       damagedClipFrameKeepsLastPicture();
       quietSoundIsDoubledExactly();
+      missingFontStyleIsNoticed();
       System.out.println("all tests passed");
    }
 
@@ -176,6 +178,14 @@ public final class SelfTest {
    private static byte[] chunk(String id, byte[] body) {
       return ByteBuffer.allocate(8 + body.length + (body.length & 1)).order(ByteOrder.LITTLE_ENDIAN)
          .put(id.getBytes(StandardCharsets.US_ASCII)).putInt(body.length).put(body).array();
+   }
+
+   private static void missingFontStyleIsNoticed() {
+      String objects = "<TEXTITEM font=\"Arial\" size=14 weight=bold slant=roman ttf=\"ARIAL.TTF\">\n"
+         + "<TEXTITEM font=\"Courier New\" size=14 weight=normal slant=roman ttf=\"COUR.TTF\">\n";
+      check(Board.lacksStyle(objects, "Arial", List.of("Arial")), "missing bold noticed");
+      check(!Board.lacksStyle(objects, "Arial", List.of("Arial", "Arial Bold")), "embedded bold accepted");
+      check(!Board.lacksStyle(objects, "Courier New", List.of("Courier New")), "bold of another font ignored");
    }
 
    private static void check(boolean ok, String what) {

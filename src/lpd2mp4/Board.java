@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,6 +32,11 @@ final class Board {
       "Courier New", List.of("Liberation Mono", "DejaVu Sans Mono"),
       "Verdana", List.of("DejaVu Sans"),
       "Calibri", List.of("Carlito", "Liberation Sans"));
+
+   private static final Set<String> SAME_WIDTH = Set.of("Arial", "Times New Roman", "Courier New", "Calibri");
+
+   private static final Set<String> INSTALLED =
+      Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
 
    final BufferedImage image;
    final byte[] pixels;
@@ -53,8 +59,10 @@ final class Board {
       g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
       g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 
-      registerEmbeddedFonts(lecture);
-      byte[] objects = replaceFonts(lecture.read(lecture.objects));
+      byte[] original = lecture.read(lecture.objects);
+      Set<String> usable = registerEmbeddedFonts(lecture, new String(original, StandardCharsets.ISO_8859_1));
+      usable.addAll(INSTALLED);
+      byte[] objects = replaceFonts(original, usable);
       ObjectQueue queue = new ObjectQueue(new ByteArrayInputStream(objects), lecture.codepage, lecture.files);
       queue.startParsing(null);
       events = new EventQueue(new ByteArrayInputStream(lecture.read(lecture.events)), queue);
@@ -127,24 +135,44 @@ final class Board {
       return times;
    }
 
-   private static void registerEmbeddedFonts(Lecture lecture) {
-      GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-      Set<String> known = Set.of(ge.getAvailableFontFamilyNames());
+   private static Set<String> registerEmbeddedFonts(Lecture lecture, String objects) {
+      Map<String, List<Font>> embedded = new TreeMap<>();
       for (Object name : lecture.files.getArchivedFiles().keySet()) {
          if (!name.toString().toLowerCase().endsWith(".ttf")) continue;
          try {
             Font font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(lecture.read(name.toString())));
-            if (!known.contains(font.getFamily())) ge.registerFont(font);
+            embedded.computeIfAbsent(font.getFamily(), f -> new ArrayList<>()).add(font);
          } catch (Exception e) {
             System.err.println("note: embedded font " + name + " not usable: " + e.getMessage());
          }
       }
+      Set<String> registered = new TreeSet<>();
+      embedded.forEach((family, fonts) -> {
+         if (INSTALLED.contains(family)) return;
+         // Why: Java only imitates a missing bold, too light and with gaps after the words.
+         // These substitutes have the same letter widths and all styles.
+         boolean sameWidth = SAME_WIDTH.contains(family) && INSTALLED.contains(SUBSTITUTES.get(family).get(0));
+         if (sameWidth && lacksStyle(objects, family, fonts.stream().map(Font::getFontName).toList())) return;
+         fonts.forEach(GraphicsEnvironment.getLocalGraphicsEnvironment()::registerFont);
+         registered.add(family);
+      });
+      return registered;
+   }
+
+   /** Whether the slides use the family in bold or italic although no such face is among the given ones. */
+   static boolean lacksStyle(String objects, String family, List<String> faces) {
+      Matcher m = Pattern.compile("font=\"?" + Pattern.quote(family) + "\"?\\s[^\\n>]*").matcher(objects);
+      boolean bold = faces.stream().anyMatch(f -> f.contains("Bold"));
+      boolean italic = faces.stream().anyMatch(f -> f.contains("Italic"));
+      while (m.find()) {
+         if (!bold && m.group().contains("weight=bold") || !italic && m.group().contains("slant=italic")) return true;
+      }
+      return false;
    }
 
    // Why: old recordings name PostScript fonts such as Arial-Bold or Courier.
    // The object line carries bold and italic separately, so only the family is mapped.
-   private byte[] replaceFonts(byte[] objects) {
-      Set<String> known = Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+   private byte[] replaceFonts(byte[] objects, Set<String> known) {
       Matcher m = Pattern.compile("font=(\"[^\"]*\"|\\S+)").matcher(new String(objects, StandardCharsets.ISO_8859_1));
       StringBuilder out = new StringBuilder();
       while (m.find()) {
