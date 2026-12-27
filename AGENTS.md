@@ -47,7 +47,7 @@ There is no build tool and no dependency besides the JDK and `ffmpeg`. Keep it t
 2. For a decoder change, add a test with generated data and check that it fails without the
    change.
 3. For a change to drawing or encoding, convert a recording you are allowed to use, decode the
-   whole result (`ffmpeg -v error -i out.mp4 -f null -` must print nothing) and look at a few
-   frames. A clean `ffmpeg` exit does not prove that the file can be decoded.
+   whole result (`ffmpeg -v error -i out.mp4 -fps_mode passthrough -enc_time_base demux -f null -`
+   must print nothing) and look at a few frames. A clean `ffmpeg` exit does not prove that the file can be decoded.
 4. If formulas show digits instead of symbols, the `cmsy10` font is missing, not the decoder
    broken.
