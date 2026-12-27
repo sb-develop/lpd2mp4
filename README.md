@@ -17,9 +17,10 @@ a few minutes and the picture is sharp at any size.
 With Docker (nothing else to install):
 
 ```
-docker build -t lpd2mp4 .
-docker run --rm -v "$PWD:/data" lpd2mp4 /data/lecture.lpd
+docker run --rm -v "$PWD:/data" ghcr.io/sb-develop/lpd2mp4 /data/lecture.lpd
 ```
+
+To build the image yourself, run `docker build -t lpd2mp4 .` and use `lpd2mp4` as the image name.
 
 Without Docker you need Java 17 or newer (JDK) and `ffmpeg`:
 
@@ -89,16 +90,11 @@ lpd2mp4 wandelt Vorlesungsaufzeichnungen aus LECTURNITY (`.lpd`) in normale MP4-
 mit Folien, Handschrift, Mauszeiger, Kamerabild und Ton. Der alte LECTURNITY Player und
 Windows sind dafür nicht nötig.
 
-Mit [Docker](https://www.docker.com/) im Ordner dieses Projekts einmal das Programm bauen:
+Mit [Docker](https://www.docker.com/) im Ordner mit den Aufzeichnungen (unter Windows in der
+PowerShell):
 
 ```
-docker build -t lpd2mp4 .
-```
-
-Danach im Ordner mit den Aufzeichnungen (unter Windows in der PowerShell):
-
-```
-docker run --rm -v "${PWD}:/data" lpd2mp4 /data/vorlesung.lpd
+docker run --rm -v "${PWD}:/data" ghcr.io/sb-develop/lpd2mp4 /data/vorlesung.lpd
 ```
 
 Das Video liegt anschließend neben der `.lpd`-Datei, die unverändert bleibt. Mehrere Dateien
