@@ -21,7 +21,7 @@ public final class Main {
         -o <file or folder>   where to write (default: next to the .lpd)
         --height <pixels>     picture height (default 1080)
         --fps <n>             pictures per second (default 15)
-        --crf <n>             quality, lower is better (default 21, with --archive 32)
+        --crf <n>             quality, lower is better (default 23, with camera 21, with --archive 32)
         --archive             AV1 video and lossless FLAC sound: smaller, needs a current player
         --keep-volume         do not adjust the volume (default: bring all lectures to -20 LUFS)
         --overwrite           replace an existing .mp4
@@ -88,7 +88,6 @@ public final class Main {
          }
       }
       if (inputs.isEmpty()) throw new IllegalArgumentException("no input file");
-      if (crf < 0) crf = archive ? 32 : 21;
       if (height < 2 || fps < 1) throw new IllegalArgumentException("height and fps must be positive");
       if (inputs.size() > 1 && output != null && !Files.isDirectory(output)) {
          throw new IllegalArgumentException("-o must be an existing folder when there are several files");
@@ -169,13 +168,17 @@ public final class Main {
             + ",format=yuv420p,setsar=1,fps=" + fps + "[c];[s][c]overlay=" + width + ":0:eof_action=repeat[v]";
       }
       cmd.addAll(List.of("-filter_complex", filter, "-map", "[v]", "-map", "1:a", "-af", archive ? "apad" : soundFilter(wav)));
-      cmd.addAll(List.of("-t", "" + seconds, "-crf", "" + crf));
+      cmd.addAll(List.of("-t", "" + seconds, "-crf", "" + (crf >= 0 ? crf : archive ? 32 : camera == null ? 23 : 21)));
       if (archive) {
          cmd.addAll(List.of("-c:v", "libsvtav1", "-preset", "6", "-g", "300", "-svtav1-params", "lp=2:scm=" + (camera == null ? 1 : 0)));
          if (onlyChanges) cmd.addAll(List.of("-fps_mode", "vfr", "-enc_time_base", "1:" + fps));
          cmd.addAll(List.of("-c:a", "flac", "-compression_level", "12"));
       } else {
-         cmd.addAll(List.of("-c:v", "libx264", "-preset", "veryfast", "-g", "" + fps * 10, "-c:a", "aac", "-b:a", "96k"));
+         // Why: the slow preset halves still slides, but gains nothing on camera pictures.
+         cmd.addAll(camera == null
+            ? List.of("-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-g", "" + fps * 30)
+            : List.of("-c:v", "libx264", "-preset", "veryfast", "-g", "" + fps * 10));
+         cmd.addAll(List.of("-c:a", "aac", "-b:a", "96k"));
       }
       cmd.addAll(List.of("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"));
       cmd.addAll(List.of("-movflags", "+faststart", "-f", "mp4", "file:" + target));
