@@ -16,6 +16,8 @@ public final class SelfTest {
       soundSurvivesRoundTrip();
       damagedBlockBecomesSilenceAndKeepsTiming();
       screenClipShowsAreasPointerAndIdenticalFrames();
+      damagedClipFrameKeepsLastPicture();
+      quietSoundIsDoubledExactly();
       System.out.println("all tests passed");
    }
 
@@ -59,6 +61,28 @@ public final class SelfTest {
          check((clip.frame(f).getRGB(5, 1) & 0xFFFFFF) == 0x030201, "pointer, counted from the top, frame " + f);
          check((clip.frame(f).getRGB(0, 0) & 0xFFFFFF) == 0x1E140A, "unchanged pixel, frame " + f);
       }
+   }
+
+   private static void damagedClipFrameKeepsLastPicture() throws Exception {
+      ByteBuffer key = ByteBuffer.allocate(2 + 10 + 4 * 4 * 3);
+      key.putShort((short) 1).putShort((short) 0).putShort((short) 0).putShort((short) 4).putShort((short) 4).put((byte) -24).put((byte) 0);
+      for (int i = 0; i < 16; i++) key.put(new byte[] {10, 20, 30});
+      ByteBuffer outside = ByteBuffer.allocate(2 + 10 + 3);
+      outside.putShort((short) 1).putShort((short) 0).putShort((short) 900).putShort((short) 1).putShort((short) 1).put((byte) -24).put((byte) 0);
+      ScreenClip clip = new ScreenClip(avi(4, 4, frame(0, 0, key.array()), frame(2, 0, outside.array()), new byte[] {1, 2, 0, 0, 9, 9, 9}));
+      check((clip.frame(2).getRGB(0, 0) & 0xFFFFFF) == 0x1E140A, "picture after damaged frames");
+      check(clip.damagedFrames == 2, "damaged frames counted: " + clip.damagedFrames);
+   }
+
+   private static void quietSoundIsDoubledExactly() throws Exception {
+      short[] tone = tone(FRAMES_PER_BLOCK);
+      Aqs aqs = new Aqs(encode(tone, -1));
+      aqs.amplify(12);
+      short[] got = samples(aqs);
+      check(aqs.doublings == 2, "doublings " + aqs.doublings);
+      for (int i = 0; i < tone.length; i++) check(got[i] == tone[i] * 4, "sample " + i);
+      aqs.amplify(12);
+      check(aqs.pcm.length == tone.length * 2 && samples(aqs)[5] == got[5] * 2, "gain has to stop before the sound is cut");
    }
 
    private static short[] tone(int frames) {

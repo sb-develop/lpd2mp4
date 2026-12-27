@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +20,8 @@ final class Aqs {
    private static final int BLOCK_MARK = 0xAA;
    private static final int BLOCK_HEADER = 5;
    private static final int SILENT_PREDICTOR = 7;
+   private static final double DOUBLING_DB = 6.02;
+   private static final double MAX_CUT_SHARE = 0.0002;
 
    private final byte[] data;
    private long bit;
@@ -31,6 +34,7 @@ final class Aqs {
    private int validInLastFrame = -1;
    private int[] blockSizes;
    int lostFrames;
+   int doublings;
    byte[] pcm;
 
    Aqs(byte[] data) throws IOException {
@@ -45,6 +49,28 @@ final class Aqs {
 
    double lostSeconds() {
       return lostFrames * (double) frameSamples / rate;
+   }
+
+   /**
+    * Makes quiet sound louder by doubling it, which can be undone exactly. Only samples beyond
+    * the maximum are cut, and the gain stops before more than a few of them would be.
+    */
+   void amplify(double wantedDb) {
+      if (sampleBytes != 2) return;
+      ShortBuffer samples = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+      int shift = Math.max(0, (int) Math.round(wantedDb / DOUBLING_DB));
+      while (shift > 0 && shareAbove(samples, Short.MAX_VALUE >> shift) > MAX_CUT_SHARE) shift--;
+      if (shift == 0) return;
+      for (int i = 0; i < samples.limit(); i++) {
+         samples.put(i, (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, samples.get(i) << shift)));
+      }
+      doublings = shift;
+   }
+
+   private static double shareAbove(ShortBuffer samples, int limit) {
+      long n = 0;
+      for (int i = 0; i < samples.limit(); i++) if (Math.abs((int) samples.get(i)) > limit) n++;
+      return n / (double) Math.max(1, samples.limit());
    }
 
    void writeWav(Path target) throws IOException {

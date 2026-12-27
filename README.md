@@ -30,15 +30,24 @@ The video is written next to the `.lpd`. The `.lpd` itself is never changed. Opt
 | `-o <file or folder>` | where to write |
 | `--height <pixels>` | picture height, default 1080 |
 | `--fps <n>` | pictures per second, default 15 |
-| `--crf <n>` | x264 quality, lower is better, default 21 |
+| `--crf <n>` | quality, lower is better, default 21 (with `--archive` 32) |
+| `--archive` | AV1 video and lossless FLAC sound, see below |
 | `--keep-volume` | leave the volume as recorded; by default every lecture is brought to -20 LUFS |
 | `--overwrite` | replace an existing `.mp4` |
+
+### Smaller files with lossless sound
+
+`--archive` writes AV1 video and FLAC sound into the `.mp4`. The result is smaller and
+sharper than the default, but needs a current player (VLC, mpv, a recent browser). The sound
+is kept bit for bit. Quiet lectures are only made louder by exact doubling, which cuts at
+most 0.02 % of the samples; `--keep-volume` turns that off too.
 
 ## What works
 
 - Slides, handwriting, pointer and embedded pictures
 - Camera video, shown to the right of the slides
 - Embedded screen clips (LSGC codec), shown in the middle of the slide
+- Damaged screen clips: the last good picture stays, the rest of the lecture is converted
 - Damaged sound: the original player stops there, lpd2mp4 inserts silence and carries on
 
 After each conversion the program compares its slides with the small preview pictures stored

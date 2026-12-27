@@ -10,7 +10,7 @@ final class RawVideo {
    private static final long EIGHT_BYTE_SIZE = 1L << 56;
    private final OutputStream out;
 
-   RawVideo(OutputStream out, int width, int height) throws IOException {
+   RawVideo(OutputStream out, int width, int height, int fps) throws IOException {
       this.out = out;
       out.write(element(0x1A45DFA3L, number(0x4286, 1), number(0x42F7, 1), number(0x42F2, 4), number(0x42F3, 8),
          text(0x4282, "matroska"), number(0x4287, 4), number(0x4285, 2)));
@@ -20,6 +20,7 @@ final class RawVideo {
       byte[] video = element(0xE0, number(0xB0, width), number(0xBA, height),
          element(0x2EB524, new byte[] {'B', 'G', 'R', 24}));
       out.write(element(0x1654AE6BL, element(0xAE, number(0xD7, 1), number(0x73C5, 1), number(0x83, 1), number(0x9C, 0),
+         number(0x23E383, 1_000_000_000 / fps),
          text(0x86, "V_UNCOMPRESSED"), video)));
    }
 

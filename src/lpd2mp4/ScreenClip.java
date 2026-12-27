@@ -17,9 +17,13 @@ final class ScreenClip {
    private static final int HAS_CLICKS = 0x0800;
    private static final int CLICK_MARK = 0x74;
    private static final int RGB24 = -24;
+   private static final int MAX_SIDE = 8192;
+   private static final int MAX_POINTER_SIDE = 1024;
+   private static final int MAX_NESTING = 8;
 
    int width;
    int height;
+   int damagedFrames;
    private double frameMs;
    private final ByteBuffer avi;
    private final List<int[]> frames = new ArrayList<>();
@@ -39,9 +43,12 @@ final class ScreenClip {
 
    ScreenClip(byte[] file) throws IOException {
       avi = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
-      walk(0, file.length);
+      walk(0, file.length, 0);
       if (videoStream < 0 || width <= 0) throw new IOException("no video in screen clip");
       if (!handler.equalsIgnoreCase("LSGC")) throw new IOException("unsupported clip codec " + handler);
+      if (width > MAX_SIDE || height < 1 || height > MAX_SIDE || !(frameMs > 0) || frameMs > 1e6 || frames.isEmpty()) {
+         throw new IOException("damaged header in screen clip");
+      }
       screen = new int[width * height];
    }
 
@@ -53,20 +60,22 @@ final class ScreenClip {
       return Math.max(0, Math.min(frames.size() - 1, (int) (ms / frameMs)));
    }
 
-   BufferedImage frame(int index) throws IOException {
+   BufferedImage frame(int index) {
       while (next <= index) decode(frames.get(next++));
       if (current == null) current = render();
       return current;
    }
 
-   private void walk(int from, int to) {
+   private void walk(int from, int to, int depth) {
       int at = from;
       while (at + 8 <= to) {
          String id = tag(at);
          int size = avi.getInt(at + 4);
          if (size < 0 || at + 8L + size > to) size = to - at - 8;
          int body = at + 8;
-         if (id.equals("RIFF") || id.equals("LIST")) walk(body + 4, body + size);
+         if (id.equals("RIFF") || id.equals("LIST")) {
+            if (depth < MAX_NESTING) walk(body + 4, body + size, depth + 1);
+         }
          else if (id.equals("strh")) {
             if (tag(body).equals("vids") && videoStream < 0) {
                videoStream = streams;
@@ -91,7 +100,7 @@ final class ScreenClip {
       return s.toString();
    }
 
-   private void decode(int[] chunk) throws IOException {
+   private void decode(int[] chunk) {
       clicks.clear();
       current = null;
       if (chunk[1] < 4) return;
@@ -107,8 +116,8 @@ final class ScreenClip {
          for (int i = 0; i < areas; i++) readArea(z);
          if ((flags & HAS_POINTER) != 0) readPointer(z);
          if ((flags & HAS_CLICKS) != 0) readClicks(z);
-      } catch (DataFormatException e) {
-         throw new IOException("damaged screen clip", e);
+      } catch (DataFormatException | IndexOutOfBoundsException | NegativeArraySizeException e) {
+         damagedFrames++;
       } finally {
          z.end();
       }
@@ -165,6 +174,7 @@ final class ScreenClip {
       pointerY = b.getShort();
       pointerW = b.getShort();
       pointerH = b.getShort();
+      if (pointerW < 0 || pointerH < 0 || pointerW > MAX_POINTER_SIDE || pointerH > MAX_POINTER_SIDE) throw new DataFormatException("pointer size");
       b.get();
       if ((b.get() & 255) == 255) pointer = take(z, pointerW * pointerH * 4).array();
    }

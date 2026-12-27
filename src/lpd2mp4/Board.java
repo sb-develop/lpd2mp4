@@ -10,7 +10,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -41,6 +40,7 @@ final class Board {
    private final Graphics2D g;
    private final EventQueue events;
    private final List<PlacedClip> clips = new ArrayList<>();
+   private final List<String> unreadableClips = new ArrayList<>();
 
    Board(Lecture lecture, int height) throws Exception {
       scale = (double) height / lecture.height;
@@ -62,12 +62,25 @@ final class Board {
       eventTimes = readTimes();
 
       for (Lecture.Clip c : lecture.clips) {
-         ScreenClip clip = new ScreenClip(lecture.read(c.name()));
-         clips.add(new PlacedClip(clip, c.startMs(), c.startMs() + clip.durationMs()));
+         try {
+            ScreenClip clip = new ScreenClip(lecture.read(c.name()));
+            clips.add(new PlacedClip(clip, c.startMs(), c.startMs() + clip.durationMs()));
+         } catch (Exception e) {
+            unreadableClips.add("screen clip " + c.name() + " left out: " + e.getMessage());
+         }
       }
    }
 
-   void paint(int ms) throws IOException {
+   /** What could not be shown; complete only after the last picture was painted. */
+   List<String> problems() {
+      List<String> all = new ArrayList<>(unreadableClips);
+      for (PlacedClip c : clips) {
+         if (c.clip.damagedFrames > 0) all.add(c.clip.damagedFrames + " damaged pictures in a screen clip");
+      }
+      return all;
+   }
+
+   void paint(int ms) {
       paintSlide(ms);
       for (PlacedClip c : clips) {
          if (ms < c.start || ms >= c.end) continue;

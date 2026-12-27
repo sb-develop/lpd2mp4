@@ -19,7 +19,7 @@ final class Previews {
    int total;
    int different;
 
-   Previews(Lecture lecture, Board board, int durationMs) throws Exception {
+   Previews(Lecture lecture, Board board, int durationMs) {
       TreeMap<Integer, String> pages = new TreeMap<>();
       for (Object name : lecture.files.getArchivedFiles().keySet()) {
          Matcher m = NAME.matcher(name.toString());
@@ -27,7 +27,7 @@ final class Previews {
       }
       double[] previous = null;
       for (Map.Entry<Integer, String> page : pages.entrySet()) {
-         BufferedImage stored = ImageIO.read(new ByteArrayInputStream(lecture.read(page.getValue())));
+         BufferedImage stored = load(lecture, page.getValue());
          if (stored == null) continue;
          double[] expected = shrink(stored);
          Integer nextPage = pages.higherKey(page.getKey());
@@ -43,6 +43,14 @@ final class Previews {
          total++;
          if (own > SURELY_WRONG || own > LIKELY_WRONG && own >= neighbour) different++;
          previous = drawn;
+      }
+   }
+
+   private static BufferedImage load(Lecture lecture, String name) {
+      try {
+         return ImageIO.read(new ByteArrayInputStream(lecture.read(name)));
+      } catch (Exception e) {
+         return null;
       }
    }
 
